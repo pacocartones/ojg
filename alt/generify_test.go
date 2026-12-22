@@ -127,6 +127,46 @@ func TestGenerifyNode(t *testing.T) {
 	tt.Equal(t, gen.Array{gen.Int(1)}, v)
 }
 
+func TestGenerifyNamedAndPointer(t *testing.T) {
+	type (
+		Str   string
+		Flag  bool
+		Small int8
+		Code  uint16
+		Ratio float32
+	)
+	str := "abc"
+	num := 3
+	for _, d := range []struct {
+		value  any
+		expect gen.Node
+	}{
+		{value: Str("abc"), expect: gen.String("abc")},
+		{value: Flag(true), expect: gen.True},
+		{value: Small(-8), expect: gen.Int(-8)},
+		{value: Code(16), expect: gen.Int(16)},
+		{value: Ratio(3.5), expect: gen.Float(3.5)},
+		{value: time.Second, expect: gen.Int(1000000000)},
+		{value: &str, expect: gen.String("abc")},
+		{value: &num, expect: gen.Int(3)},
+	} {
+		tt.Equal(t, d.expect, alt.Generify(d.value), "Generify %T", d.value)
+		tt.Equal(t, d.expect, alt.GenAlter(d.value), "GenAlter %T", d.value)
+	}
+	type Job struct {
+		State   Str
+		Timeout time.Duration
+		Retries *int
+	}
+	v := alt.Generify(&Job{State: "ready", Timeout: time.Second, Retries: &num})
+	tt.Equal(t, gen.Object{
+		"type":    gen.String("Job"),
+		"state":   gen.String("ready"),
+		"timeout": gen.Int(1000000000),
+		"retries": gen.Int(3),
+	}, v)
+}
+
 func TestGenAlterBase(t *testing.T) {
 	tm := time.Date(2020, time.April, 12, 16, 34, 04, 123456789, time.UTC)
 	a := []any{
