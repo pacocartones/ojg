@@ -38,6 +38,7 @@ const (
 	numDigit      = 'N'
 	numZero       = 'O'
 	strOk         = 'R'
+	strNewline    = 'S'
 	escU          = 'U'
 	commentStart  = 'K'
 	ccommentStart = 'C'
@@ -159,7 +160,7 @@ const (
 		"................................n" //  0xe0
 	//   0123456789abcdef0123456789abcdef
 	stringMap = "" +
-		".........RR..R.................." + // 0x00
+		".........RS..R.................." + // 0x00
 		"RRzRRRRzRRRRRRRRRRRRRRRRRRRRRRRR" + // 0x20
 		"RRRRRRRRRRRRRRRRRRRRRRRRRRRRARRR" + // 0x40
 		"RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR" + // 0x60

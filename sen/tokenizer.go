@@ -193,6 +193,10 @@ func (t *Tokenizer) tokenizeBuffer(buf []byte, last bool) {
 			off--
 		case strOk:
 			t.tmp = append(t.tmp, b)
+		case strNewline:
+			t.tmp = append(t.tmp, b)
+			t.line++
+			t.noff = off
 		case colonColon:
 			t.mode = valueMap
 			continue
@@ -459,6 +463,8 @@ func (t *Tokenizer) tokenizeBuffer(buf []byte, last bool) {
 		case commentStart:
 			t.mode = commentMap
 		case commentEnd:
+			t.line++
+			t.noff = off
 			t.mode = valueMap
 		case charErr:
 			t.byteError(off, t.mode, b)
