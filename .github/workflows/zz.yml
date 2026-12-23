@@ -1,0 +1,15 @@
+name: ZZ
+on:
+  pull_request:
+    branches: [ develop ]
+jobs:
+  table:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-go@v7
+      with:
+        go-version: 1.24
+    - run: go test -count=1 -run ZZ -v ./sen
+    - run: bash zz.sh
+    - run: go test -run XXX -bench ZZ -count 6 ./sen
