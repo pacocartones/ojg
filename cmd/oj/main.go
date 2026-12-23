@@ -282,7 +282,7 @@ func run() (err error) {
 	if 0 < len(planDef) {
 		if planDef[0] != '[' {
 			var b []byte
-			if b, err = os.ReadFile(planDef); err != nil {
+			if b, err = os.ReadFile(strings.TrimPrefix(planDef, "@")); err != nil {
 				return err
 			}
 			planDef = string(b)
@@ -472,8 +472,6 @@ func write(v any) bool {
 				}
 			}
 		}
-	case senOut:
-		writeSEN(v)
 	default:
 		if plan != nil {
 			root["src"] = v
@@ -484,7 +482,11 @@ func write(v any) bool {
 				v = root["asm"]
 			}
 		}
-		writeJSON(v)
+		if senOut {
+			writeSEN(v)
+		} else {
+			writeJSON(v)
+		}
 	}
 	return false
 }
