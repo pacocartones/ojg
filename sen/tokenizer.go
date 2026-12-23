@@ -459,8 +459,6 @@ func (t *Tokenizer) tokenizeBuffer(buf []byte, last bool) {
 		case commentStart:
 			t.mode = commentMap
 		case commentEnd:
-			t.line++
-			t.noff = off
 			t.mode = valueMap
 		case charErr:
 			t.byteError(off, t.mode, b)
