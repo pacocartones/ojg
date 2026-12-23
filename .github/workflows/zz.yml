@@ -1,0 +1,45 @@
+name: ZZ
+on:
+  pull_request:
+    branches: [ develop ]
+jobs:
+  cl1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+    - uses: actions/setup-go@v7
+      with:
+        go-version: 1.24
+    - name: build
+      run: |
+        for v in base:04a525f1e7032c8f466b957aee942564bc375eff v2:2948a5e318b051d137157ff87c44682a839692f2 map:origin/pc/ojg-CL1-green loop:origin/pc/r77-CL1-loop count:origin/pc/r77-CL1-count; do
+          n=${v%%:*}; git worktree add -q --detach ../$n ${v#*:}; cp zz/zz_r77_test.go ../$n/sen/
+          (cd ../$n && git log -1 --format="$n %H" && go test -c -o $GITHUB_WORKSPACE/$n.test ./sen) || exit 1
+        done
+    - name: oracle
+      run: |
+        for n in base v2 map loop count; do (ZZOUT=$n.bad ./$n.test -test.v -test.run ZZ > $n.log 2>&1; sort $n.bad -o $n.bad) & done; wait
+        for n in base v2 map loop count; do echo "== $n"; cat $n.log; done
+        for n in v2 map loop count; do echo "right on base, wrong on $n: $(comm -13 base.bad $n.bad | wc -l)"; done
+    - name: bench
+      run: |
+        for i in 1 2 3 4 5; do for n in base v2 map loop count; do ./$n.test -test.run XXX -test.bench ZZ -test.benchtime 0.2s | grep Bench | sed "s/^/$n /"; done; done
+  cp1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+    - uses: actions/setup-go@v7
+      with:
+        go-version: 1.24
+    - run: |
+        for v in base:04a525f1e7032c8f466b957aee942564bc375eff v1:60b6dc0d49d5b4e245adce70a6b975fe64ab2a06 v2:origin/pc/r77-CP1-green; do
+          n=${v%%:*}; git worktree add -q --detach ../$n ${v#*:}; (cd ../$n && git log -1 --format="$n %H" && go build -o /tmp/oj-$n ./cmd/oj) || exit 1
+          (bash zz/cp.sh /tmp/oj-$n > $n.txt 2>&1) &
+        done; wait
+        echo "== base"; cat base.txt; echo "== diff base v1"; diff -U2 base.txt v1.txt || true; echo "== diff v1 v2"; diff -U3 v1.txt v2.txt || true
