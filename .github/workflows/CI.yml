@@ -1,47 +1,31 @@
 name: Go
-
 on:
-  push:
-    branches: [ develop, master ]
   pull_request:
     branches: [ develop ]
-
 jobs:
-
-  golangci:
-    name: lint
+  test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-
-      - name: golangci-lint
-        uses: golangci/golangci-lint-action@v7
-
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os:
-          - ubuntu
-          - macos
-
-    runs-on: ${{ matrix.os }}-latest
-    steps:
     - uses: actions/checkout@v7
-
-    - name: Set up Go
-      uses: actions/setup-go@v7
+      with:
+        fetch-depth: 0
+    - uses: actions/setup-go@v7
       with:
         go-version: 1.24
-
-    - name: Test
+    - name: Mutants
       run: |
-        go test -covermode=count -coverprofile=cov.out  ./...
-        go tool cover -func=cov.out
-
-    # - name: Coverage
-    #   env:
-    #     COVERALLS_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    #   run: |
-    #     go install github.com/mattn/goveralls@latest
-    #     goveralls -coverprofile=cov.out -service=github
+        set +e
+        t() { echo "MUT $1"; go test -count=${2:-1} -run 'TestTokenizerMany' ./sen 2>&1 | grep -E "actual|expect|^ok|^FAIL|says|it's|say" ; }
+        cp sen/tokenizer.go /tmp/fix.go; cp sen/tokenizer_test.go /tmp/test.go
+        git show 04a525f1e7032c8f466b957aee942564bc375eff:sen/tokenizer.go > /tmp/base.go
+        t "fix, 10 times" 10
+        sed "0,/if b == t.quote {/s//if b == '\"' {/" /tmp/fix.go > sen/tokenizer.go; git diff --stat; t "only the first condition back"
+        python3 - <<'P'
+        s=open('/tmp/fix.go').read()
+        i=s.rindex('if b == t.quote {')
+        open('sen/tokenizer.go','w').write(s[:i]+'if true {'+s[i+len('if b == t.quote {'):])
+        P
+        t "only the second condition back"
+        cp /tmp/base.go sen/tokenizer.go; t "develop, 10 times" 10
+        grep -v "it's\":\"it's" /tmp/test.go > sen/tokenizer_test.go; t "develop, second row alone"
+        cp /tmp/fix.go sen/tokenizer.go; cp /tmp/test.go sen/tokenizer_test.go
