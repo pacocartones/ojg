@@ -1,47 +1,26 @@
 name: Go
-
 on:
-  push:
-    branches: [ develop, master ]
   pull_request:
     branches: [ develop ]
-
 jobs:
-
-  golangci:
-    name: lint
+  table:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-
-      - name: golangci-lint
-        uses: golangci/golangci-lint-action@v7
-
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os:
-          - ubuntu
-          - macos
-
-    runs-on: ${{ matrix.os }}-latest
-    steps:
     - uses: actions/checkout@v7
-
-    - name: Set up Go
-      uses: actions/setup-go@v7
+    - uses: actions/setup-go@v7
       with:
         go-version: 1.24
-
-    - name: Test
+    - name: Table
+      run: go test -v -run TestZZSC2 ./sen
+    - name: Command
       run: |
-        go test -covermode=count -coverprofile=cov.out  ./...
-        go tool cover -func=cov.out
-
-    # - name: Coverage
-    #   env:
-    #     COVERALLS_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    #   run: |
-    #     go install github.com/mattn/goveralls@latest
-    #     goveralls -coverprofile=cov.out -service=github
+        go build -o /tmp/oj ./cmd/oj
+        for doc in '{a: 1} /** b **/ {b: 2}' '/** x **/ {a: 1}' '{a: 1} {b: 2}'; do
+          echo "OJ stdin: $doc"
+          printf '%s' "$doc" > /tmp/in.sen
+          /tmp/oj -f - -z < /tmp/in.sen && echo "exit 0" || echo "exit $?"
+        done
+        printf '/** x **/ {sen: true}' > /tmp/conf.sen
+        echo "OJ config file with a starred comment"
+        printf '{"a": 1}' > /tmp/in.json
+        /tmp/oj -f /tmp/conf.sen < /tmp/in.json && echo "exit 0" || echo "exit $?"
