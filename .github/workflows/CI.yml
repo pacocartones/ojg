@@ -12,20 +12,19 @@ jobs:
     - uses: actions/setup-go@v7
       with:
         go-version: 1.24
-    - name: Probe
-      run: |
-        go test -count=1 -v -run 'TestQT1' ./sen
-        set +e
-        go build -o /tmp/oj ./cmd/oj
-        for d in "{\"msg\":\"it's\",\"n\":1}" "{\"msg\":\"say 'hi' now\",\"n\":1}" "{msg:'say \"hi\" now' n:1}"; do
-          echo "CLI doc $d"
-          echo "$d" | /tmp/oj -z -dig -x '$.msg' ; echo "CLI -z -dig exit $?"
-          echo "$d" | /tmp/oj -z -x '$.msg' ; echo "CLI -z exit $?"
-          echo "$d" | /tmp/oj -dig -x '$.msg' ; echo "CLI -dig exit $?"
-        done
     - name: Bench
       run: |
-        go test -c -o /tmp/fix ./sen
-        git show 04a525f1e7032c8f466b957aee942564bc375eff:sen/tokenizer.go > sen/tokenizer.go
-        go test -c -o /tmp/base ./sen
-        for i in 1 2 3 4 5; do for v in base fix; do echo "BENCH $v"; /tmp/$v -test.run none -test.bench QT1 -test.benchtime 300ms | grep ns/op; done; done
+        cp sen/tokenizer.go /tmp/fix.go
+        git show 04a525f1e7032c8f466b957aee942564bc375eff:sen/tokenizer.go > /tmp/base.go
+        python3 - <<'P'
+        s=open('/tmp/fix.go').read()
+        a='\t\t\tt.quote = b\n'
+        assert s.count(a)==1
+        s=s.replace(a,'\t\t\tquote := b\n\t\t\tt.quote = b\n')
+        c='\t\t\tif b == t.quote {\n\t\t\t\toff++'
+        assert s.count(c)==1
+        s=s.replace(c,'\t\t\tif b == quote {\n\t\t\t\toff++')
+        open('/tmp/local.go','w').write(s)
+        P
+        for v in base fix local; do cp /tmp/$v.go sen/tokenizer.go; go test -c -o /tmp/$v.bin ./sen; done
+        for i in 1 2 3 4 5 6; do for v in base fix local; do /tmp/$v.bin -test.run none -test.bench QT1 -test.benchtime 300ms | grep ns/op | sed "s/^/$v /"; done; done
