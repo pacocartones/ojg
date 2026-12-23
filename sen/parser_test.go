@@ -297,6 +297,11 @@ func TestParserParseReaderErrorPosition(t *testing.T) {
 		{src: "[" + pad + "1.x]", expect: "invalid number at 1:5004"},
 		{src: "[" + pad, expect: "not closed at 1:5002"},
 		{src: "[\n }", expect: "unexpected object close at 2:2"},
+		{src: "[ // one\n  // two\n  }", expect: "unexpected object close at 3:3"},
+		{src: "[1// one\n}", expect: "unexpected object close at 2:1"},
+		{src: "[ /* one */ // two\n}", expect: "unexpected object close at 2:1"},
+		{src: "[ // one\n", expect: "not closed at 2:1"},
+		{src: "[ //" + pad + "\n" + pad + "}", expect: "unexpected object close at 2:5001"},
 	} {
 		for _, mode := range []string{"Parse", "ParseReader", "ParseReader one byte"} {
 			var p sen.Parser
