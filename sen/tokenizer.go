@@ -37,7 +37,6 @@ type Tokenizer struct {
 	hi        rune // high half of the last \u escape
 	hiEnd     int  // len(tmp) just after that escape
 	mode      string
-	quote     byte // the quote that opened the current string
 	exkey     bool
 
 	// OnlyOne returns an error if more than one JSON is in the string or stream.
@@ -251,7 +250,6 @@ func (t *Tokenizer) tokenizeBuffer(buf []byte, last bool) {
 			}
 			off += i
 		case valQuote:
-			t.quote = b
 			start := off + 1
 			if len(buf) <= start {
 				t.tmp = t.tmp[:0]
@@ -264,7 +262,7 @@ func (t *Tokenizer) tokenizeBuffer(buf []byte, last bool) {
 				}
 			}
 			off += i
-			if b == t.quote {
+			if b == '"' {
 				off++
 				t.addString(string(buf[start:off]))
 			} else {
@@ -390,12 +388,8 @@ func (t *Tokenizer) tokenizeBuffer(buf []byte, last bool) {
 			}
 			off += i
 		case strQuote:
-			if b == t.quote {
-				t.hi = 0
-				t.addString(string(t.tmp))
-			} else {
-				t.tmp = append(t.tmp, b)
-			}
+			t.hi = 0
+			t.addString(string(t.tmp))
 		case numZero:
 			t.mode = zeroMap
 		case numDigit:
