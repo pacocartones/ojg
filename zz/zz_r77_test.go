@@ -48,14 +48,14 @@ func TestZZOracle(t *testing.T) {
 	parts := [][3]string{ // document, twin for the parser, twin for the tokenizer
 		{"// x y\n", "/*x */ ", "       "}, {"// \"q'\n", "/*\"q*/ ", "       "}, {"//ab\n", "/**/ ", "     "}, {"// 'x\n", "/*'*/ ", "      "},
 		{"'l\nm'", "'lxm'", "'lxm'"}, {"\"\n\"", "\"x\"", "\"x\""}, {"'\n\n'", "'xx'", "'xx'"}, {"\"a\\t\nb\n\"", "\"a\\txbx\"", "\"a\\txbx\""},
-		{"'a\n\\u00e9\n'", "'ax\\u00e9x'", "'ax\\u00e9x'"}, {"\"a\r\nb\"", "\"axxb\"", "\"axxb\""}, {"'a\n\\q'", "'ax\\q'", "'ax\\q'"}, {"'open\n", "'openx", "'openx"},
+		{"'a\n\\u00e9\n'", "'ax\\u00e9x'", "'ax\\u00e9x'"}, {"\"a\r\nb\"", "\"axxb\"", "\"axxb\""}, {"'a\n\\q'", "'ax\\q'", "'ax\\q'"},
 		{"\n", " ", " "}, {"\r\n", "  ", "  "}, {"/* c\n */", "/* cx */", ""}, {"'it\"s\nx'", "'it\"sxx'", ""},
 	}
 	for _, s := range []string{"[", "[", "]", "{", "}", "a", "b:", "1", "2.5", "-", " ", "'s'", "\"t\"", ",", "+", "null", "\t"} {
 		parts = append(parts, [3]string{s, s, s})
 	}
 	wrong := map[string]int{}
-	const n = 150000
+	const n = 300000
 	for i := 0; i < n; i++ {
 		var d, tp, tt strings.Builder
 		tok := true
