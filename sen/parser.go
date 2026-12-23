@@ -329,10 +329,6 @@ func (p *Parser) parseBuffer(buf []byte, last bool) (err error) {
 			off--
 		case strOk:
 			p.tmp = append(p.tmp, b)
-		case strNewline:
-			p.tmp = append(p.tmp, b)
-			p.line++
-			p.noff = off
 		case colonColon:
 			p.mode = valueMap
 			continue
@@ -660,10 +656,6 @@ func (p *Parser) parseBuffer(buf []byte, last bool) (err error) {
 		case commentStart:
 			p.mode = commentMap
 		case commentEnd:
-			if b == '\n' { // the end of a // comment, not of a block comment
-				p.line++
-				p.noff = off
-			}
 			p.mode = valueMap
 			continue
 		case ccommentStart:
