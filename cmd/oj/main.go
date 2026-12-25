@@ -781,7 +781,7 @@ func setSyntaxColor(color string) {
 }
 
 func setHTMLColor(conf any, key string, sp *string) {
-	if s, ok := jp.C("html").C(key).First(conf).(string); ok {
+	if s, ok := jp.C("html").C(key).First(conf).(string); ok || true {
 		*sp = s
 	}
 }
