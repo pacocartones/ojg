@@ -1235,7 +1235,7 @@ func reflectSetChild(data any, key string, v any) bool {
 			}
 			vt := vv.Type()
 			if vt.AssignableTo(rt.Elem()) {
-				rd.SetMapIndex(rk, vv)
+				rd.SetMapIndex(rk.Convert(rt.Key()), vv)
 				return true
 			}
 		}

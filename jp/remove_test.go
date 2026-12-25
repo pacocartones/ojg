@@ -816,6 +816,37 @@ func TestExprRemoveKeyedChild(t *testing.T) {
 	tt.Equal(t, false, jp.C("b").Has(result))
 }
 
+func TestExprRemoveOneKeyedChild(t *testing.T) {
+	x := jp.MustParseString("$[*].b")
+	for _, one := range []bool{true, false} {
+		data := []any{
+			&keyed{ordered: ordered{entries: []*entry{{key: "a", value: 1}}}},
+			&keyed{ordered: ordered{entries: []*entry{{key: "a", value: 2}, {key: "b", value: nil}}}},
+			&keyed{ordered: ordered{entries: []*entry{{key: "a", value: 3}, {key: "b", value: 4}}}},
+		}
+		// The first element has no b, so the first match is in the second.
+		if one {
+			x.MustRemoveOne(data)
+			tt.Equal(t, []any{4}, x.Get(data))
+		} else {
+			x.MustRemove(data)
+			tt.Equal(t, []any{}, x.Get(data))
+		}
+		tt.Equal(t, []any{1, 2, 3}, jp.MustParseString("$[*].a").Get(data))
+	}
+}
+
+func TestExprRemoveKeyedChildNamedKey(t *testing.T) {
+	x := jp.MustParseString("$.x.b")
+	for _, remove := range []func(any) any{x.MustRemove, x.MustRemoveOne} {
+		data := map[Key]any{"x": &keyed{ordered: ordered{entries: []*entry{{key: "b", value: 1}}}}}
+		tt.Equal(t, false, x.Has(remove(data)))
+	}
+	data := map[Key]any{}
+	jp.C("x").MustSet(data, 3)
+	tt.Equal(t, 3, data["x"])
+}
+
 func TestExprRemoveKeyedFilter(t *testing.T) {
 	x := jp.MustParseString("$.c[?@ > 11]")
 
