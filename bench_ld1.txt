@@ -1,0 +1,50 @@
+package oj_test
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/ohler55/ojg/oj"
+	"github.com/ohler55/ojg/sen"
+)
+
+func benchDoc(f string, n int) []byte {
+	parts := make([]string, n)
+	for i := range parts {
+		parts[i] = fmt.Sprintf(f, (i*7919)%10, (i*104729)%1000000)
+	}
+	return []byte("[" + strings.Join(parts, ",") + "]")
+}
+
+func BenchmarkLD1(b *testing.B) {
+	for _, d := range []struct{ name, f string }{
+		{"short2", "%d.25"},
+		{"six", "%d.%06d"},
+		{"sixteen", "%d.1234567890%06d"},
+		{"mixed", `{"a":%d,"b":"some text %d","c":true,"d":1.25}`},
+	} {
+		doc := benchDoc(d.f, 2000)
+		if d.name == "short2" {
+			doc = []byte("[" + strings.Repeat("3.25,", 2000) + "1.5]")
+		}
+		b.Run("oj/"+d.name, func(b *testing.B) {
+			t := oj.Tokenizer{}
+			h := oj.ZeroHandler{}
+			for i := 0; i < b.N; i++ {
+				if err := t.Parse(doc, &h); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+		b.Run("sen/"+d.name, func(b *testing.B) {
+			t := sen.Tokenizer{}
+			h := oj.ZeroHandler{}
+			for i := 0; i < b.N; i++ {
+				if err := t.Parse(doc, &h); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}

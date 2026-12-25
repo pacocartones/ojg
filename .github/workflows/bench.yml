@@ -1,0 +1,36 @@
+name: bench
+on:
+  push:
+    branches: [pc/ojg-LD1-bench]
+permissions:
+  contents: read
+jobs:
+  bench:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [oj, sen]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version: 1.24
+      - run: |
+          cp bench_ld1.txt /tmp/bench_ld1_test.go
+          for leg in base:7994787195c7f47fb2d1f901bd5c51680b6680a4 green:d36ecf2245219d5957ad44404336b4d285fc3768; do
+            n=${leg%%:*}
+            git worktree add -q --detach /tmp/$n ${leg#*:}
+            cp /tmp/bench_ld1_test.go /tmp/$n/oj/
+            (cd /tmp/$n && git rev-parse HEAD && go test -c -o /tmp/$n.test ./oj)
+          done
+          # The base runs twice in each turn, so its own noise can be seen.
+          for i in $(seq 1 12); do
+            for n in base green base2; do
+              /tmp/${n%2}.test -test.run '^$' -test.bench "LD1/${{ matrix.part }}" -test.benchtime 100ms | grep ns/op | awk -v n=$n '{print "BENCH", n, $1, $3}'
+            done
+          done | tee /tmp/out
+          sort -k2,3 -k4,4n /tmp/out | awk '{k=$3" "$2; if(k!=p){if(p)print "MEDIAN",p,m[int((c+1)/2)],"min",m[1];p=k;c=0} m[++c]=$4} END{print "MEDIAN",p,m[int((c+1)/2)],"min",m[1]}' | sort
