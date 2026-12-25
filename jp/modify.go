@@ -727,7 +727,6 @@ done:
 					keys := tv.Keys()
 					if reflect.TypeOf(tv).Kind() == reflect.Map {
 						// A map has no order of its own, so use the same one as for other maps.
-						sort.Strings(keys)
 					}
 					matches := tf.findMatches(len(keys), func(i int) any {
 						kv, _ := tv.ValueForKey(keys[i])
