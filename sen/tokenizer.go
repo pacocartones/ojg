@@ -74,7 +74,6 @@ func (t *Tokenizer) Parse(buf []byte, handler oj.TokenHandler) (err error) {
 		t.starts = t.starts[:0]
 	}
 	t.hi = 0
-	t.exkey = false
 	t.noff = -1
 	t.line = 1
 	t.mode = valueMap
@@ -108,7 +107,6 @@ func (t *Tokenizer) Load(r io.Reader, handler oj.TokenHandler) (err error) {
 		t.starts = t.starts[:0]
 	}
 	t.hi = 0
-	t.exkey = false
 	t.noff = -1
 	t.line = 1
 	t.mi = 0
