@@ -698,9 +698,8 @@ done:
 			if int(fi) == len(wx)-1 { // last one
 				switch tv := prev.(type) {
 				case []any:
-					matches := tf.matcher(len(tv), func(i int) any { return tv[i] }, data, one)
 					for i, vv := range tv {
-						if matches(i) {
+						if tf.matchWithRoot(vv, data) {
 							if nv, changed := modifier(vv); changed {
 								tv[i] = nv
 								if one && changed {
@@ -711,10 +710,9 @@ done:
 					}
 				case Indexed:
 					size := tv.Size()
-					matches := tf.matcher(size, tv.ValueAtIndex, data, one)
 					for i := 0; i < size; i++ {
 						v = tv.ValueAtIndex(i)
-						if matches(i) {
+						if tf.matchWithRoot(v, data) {
 							if nv, changed := modifier(v); changed {
 								tv.SetValueAtIndex(i, nv)
 								if one && changed {
@@ -724,9 +722,8 @@ done:
 						}
 					}
 				case gen.Array:
-					matches := tf.matcher(len(tv), func(i int) any { return tv[i] }, data, one)
 					for i, vv := range tv {
-						if matches(i) {
+						if tf.matchWithRoot(vv, data) {
 							if nv, changed := modifier(vv); changed {
 								tv[i] = nv.(gen.Node)
 								if one && changed {
@@ -740,11 +737,10 @@ done:
 					switch rv.Kind() {
 					case reflect.Slice:
 						cnt := rv.Len()
-						matches := tf.matcher(cnt, func(i int) any { return rv.Index(i).Interface() }, data, one)
 						for i := 0; i < cnt; i++ {
 							iv := rv.Index(i)
 							vv := iv.Interface()
-							if matches(i) {
+							if tf.matchWithRoot(vv, data) {
 								if nv, changed := modifier(vv); changed {
 									iv.Set(reflect.ValueOf(nv))
 									if one && changed {
@@ -758,11 +754,10 @@ done:
 						sort.Slice(keys, func(i, j int) bool {
 							return strings.Compare(keys[i].String(), keys[j].String()) < 0
 						})
-						matches := tf.matcher(len(keys), func(i int) any { return rv.MapIndex(keys[i]).Interface() }, data, one)
-						for i, k := range keys {
+						for _, k := range keys {
 							ev := rv.MapIndex(k)
 							vv := ev.Interface()
-							if matches(i) {
+							if tf.matchWithRoot(vv, data) {
 								if nv, changed := modifier(vv); changed {
 									rv.SetMapIndex(k, reflect.ValueOf(nv))
 									if one && changed {
