@@ -1,0 +1,40 @@
+# Fork-only proof, never sent upstream. scripts/fork_proof.py --kit go fills the @...@ and pushes this file alone to a new
+# branch of our fork, beside proof_kit.py (its docstring says what each part checks).
+name: pc-proof
+on:
+  push:
+    branches: ["pc/review-177b-KM1-proof"]
+permissions:
+  contents: read
+env:
+  KIT: go
+  BASE: "369c87df859e473747f69b6f277f000e9af77f8c"
+  RED: "4acc71dccb641c1418871fe26f169b145ba0b049"
+  GREEN: "0b0dfb32c04d7777e076a1124b9347f1b44637de"
+  REVERT: "8955a67b971ba00ab76f124dfc4f8337a469d6a7"
+  MUTATION: ""
+  SETUP: "go mod download"
+  RUNNER: "go test -v -count=1"
+  TEST: "-run 'TestExprModifyKeyedFilter|TestExprModifyKeyedMapFilter|TestExprRemoveAfterKeyedFilter' ./jp"
+  REASON: "actual: .*\\[11 12 13\\]"
+  REPEAT: "10"
+  SUITE: "go test -covermode=count -coverprofile=cov.out ./..."
+  CASES: "cases.sh"
+jobs:
+  proof:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["alone", "suite-red", "suite-green", "cases"]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "0b0dfb32c04d7777e076a1124b9347f1b44637de", fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-go@v7
+        with: {go-version: "1.24", go-version-file: src/go.mod, cache-dependency-path: src/go.sum}
+      - run: /usr/bin/python3 -X utf8 "$GITHUB_WORKSPACE/kit/proof_kit.py" "${{ matrix.part }}"
+        working-directory: src
