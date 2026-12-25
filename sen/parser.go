@@ -567,9 +567,8 @@ func (p *Parser) parseBuffer(buf []byte, last bool) (err error) {
 		case tokenSpc:
 			p.addToken(off)
 		case tokenColon:
-			// Read the colon again, it is only expected after a key.
 			p.addToken(off)
-			off--
+			p.mode = valueMap
 		case tokenNlColon:
 			p.addToken(off)
 			p.line++

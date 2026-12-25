@@ -74,7 +74,6 @@ func (t *Tokenizer) Parse(buf []byte, handler oj.TokenHandler) (err error) {
 		t.starts = t.starts[:0]
 	}
 	t.hi = 0
-	t.exkey = false
 	t.noff = -1
 	t.line = 1
 	t.mode = valueMap
@@ -108,7 +107,6 @@ func (t *Tokenizer) Load(r io.Reader, handler oj.TokenHandler) (err error) {
 		t.starts = t.starts[:0]
 	}
 	t.hi = 0
-	t.exkey = false
 	t.noff = -1
 	t.line = 1
 	t.mi = 0
@@ -380,9 +378,8 @@ func (t *Tokenizer) tokenizeBuffer(buf []byte, last bool) {
 		case tokenSpc:
 			t.addToken(string(t.tmp))
 		case tokenColon:
-			// Read the colon again, it is only expected after a key.
 			t.addToken(string(t.tmp))
-			off--
+			t.mode = valueMap
 		case tokenNlColon:
 			t.addToken(string(t.tmp))
 			t.line++
@@ -470,8 +467,7 @@ func (t *Tokenizer) tokenizeBuffer(buf []byte, last bool) {
 			t.mode = commentMap
 		case commentEnd:
 			t.mode = valueMap
-		case charErr, openParen, closeParen, valPlus:
-			// Only the Parser reads function calls and joins strings.
+		case charErr:
 			t.byteError(off, t.mode, b)
 		}
 		if depth == 0 && 256 < len(t.mode) && t.mode[256] == 'v' {
