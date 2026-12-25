@@ -356,7 +356,7 @@ func (t *Tokenizer) tokenizeBuffer(buf []byte, last bool) {
 				t.num.Div *= 10.0
 				if gen.DivLimit < t.num.Div {
 					// One more digit does not fit in Div. AddFrac takes it.
-					if math.MaxInt64 < t.num.Frac {
+					if math.MaxInt64 <= t.num.Frac {
 						t.num.FillBig()
 					}
 					break
