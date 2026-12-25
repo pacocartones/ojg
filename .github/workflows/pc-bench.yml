@@ -1,0 +1,50 @@
+name: pc-bench
+on:
+  push:
+    branches: ['pc/r143-MF1-bench']
+permissions:
+  contents: read
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: probe
+      - uses: actions/checkout@v7
+        with:
+          ref: c7b1100f38e79066581760c82937a2407df00adb
+          path: develop
+      - uses: actions/checkout@v7
+        with:
+          ref: ec46cf3ece5f07905b814c7a4f636c24b0ff3614
+          path: v2
+      - uses: actions/checkout@v7
+        with:
+          ref: f1e7dd85e505d48612e296c41fa15d68cb3212b0
+          path: green
+      - uses: actions/setup-go@v7
+        with:
+          go-version: 1.24
+          cache: false
+      - run: |
+          for s in develop v2 green; do
+            (cd $s && git rev-parse HEAD && rm jp/*_test.go && cp ../probe/bench_test.go jp/ && go test -c -o ../$s.test ./jp)
+          done
+          for i in 1 2 3 4 5 6 7 8; do
+            for s in develop v2 green; do
+              ./$s.test -test.run '^$' -test.bench BenchmarkZ -test.benchtime 100ms | grep ns/op | sed "s/^/$s /" >> out.txt
+            done
+          done
+          python3 - <<'E'
+          import re, statistics, collections
+          d = collections.defaultdict(list)
+          for line in open('out.txt'):
+              f = line.split()
+              d[f[1].split('-')[0], f[0]].append((float(f[3]), int(f[5]), int(f[7])))
+          for b in sorted({k[0] for k in d}):
+              for s in ('develop', 'v2', 'green'):
+                  v = d[b, s]
+                  print('ROW', b, s, 'n', len(v), 'median ns', statistics.median(x[0] for x in v), 'min', min(x[0] for x in v), 'bytes', v[0][1], 'allocs', v[0][2])
+          E
