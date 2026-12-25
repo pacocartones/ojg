@@ -1,7 +1,7 @@
 name: pc-bench
 on:
   push:
-    branches: ['pc/r143-MF1-bench']
+    branches: ['pc/r143b-MF1-bench']
 permissions:
   contents: read
 jobs:
@@ -22,7 +22,7 @@ jobs:
           path: v2
       - uses: actions/checkout@v7
         with:
-          ref: f1e7dd85e505d48612e296c41fa15d68cb3212b0
+          ref: 7f6373401d02527862d6e053910fa755ab281dc6
           path: green
       - uses: actions/setup-go@v7
         with:
