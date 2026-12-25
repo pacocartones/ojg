@@ -201,14 +201,6 @@ func (t *Tokenizer) tokenizeBuffer(buf []byte, last bool) {
 			continue
 		case skipChar: // skip and continue
 			continue
-		case cskipNewline:
-			t.line++
-			t.noff = off
-			t.mode = ccommentMap
-			continue
-		case cskipChar: // skip and back to ccomment
-			t.mode = ccommentMap
-			continue
 		case openObject:
 			if 256 < len(t.mode) {
 				switch t.mode[256] {
@@ -474,9 +466,6 @@ func (t *Tokenizer) tokenizeBuffer(buf []byte, last bool) {
 					t.handleNum(off)
 				case 't':
 					t.addToken(string(t.tmp))
-					if t.mode == colonMap {
-						t.byteError(off, t.mode, b)
-					}
 				}
 			}
 			t.mode = commentStartMap
@@ -484,10 +473,6 @@ func (t *Tokenizer) tokenizeBuffer(buf []byte, last bool) {
 			t.mode = commentMap
 		case commentEnd:
 			t.mode = valueMap
-		case ccommentStart:
-			t.mode = ccommentMap
-		case ccommentEnd:
-			t.mode = ccommentEndMap
 		case charErr, openParen, closeParen, valPlus:
 			// Only the Parser reads function calls and joins strings.
 			t.byteError(off, t.mode, b)
@@ -513,8 +498,6 @@ func (t *Tokenizer) tokenizeBuffer(buf []byte, last bool) {
 			t.handleNum(off)
 		case 't': // token
 			t.addToken(string(t.tmp))
-		case 'C': // block comment
-			t.newError(len(buf), "incomplete JSON")
 		}
 	}
 }
