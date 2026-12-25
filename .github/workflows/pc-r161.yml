@@ -1,81 +1,22 @@
-name: r161 probe
+name: r161 named
 on:
   push:
     branches: ['pc/review-161-**']
 permissions:
   contents: read
-env:
-  BASE: 7994787195c7f47fb2d1f901bd5c51680b6680a4
-  HEAD: a4de47ec2d48687436098d5ea9d8e6d0a504b572
-  TK1: a73f853b72e9d407ad947a955cc09e1131850a08
-  MF1: 7f6373401d02527862d6e053910fa755ab281dc6
-  KR1: 14a1cffa081729f71f5a6c5435a0e537c9d0fecb
 jobs:
-  cases:
+  named:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        sha: [7994787195c7f47fb2d1f901bd5c51680b6680a4, 82e504f0ffab3cdb9466011d6d6c8a8e62f3954f]
     steps:
       - uses: actions/checkout@v7
         with: {path: probe}
       - uses: actions/checkout@v7
-        with: {path: work, fetch-depth: 0}
+        with: {path: work, ref: '${{ matrix.sha }}'}
       - uses: actions/setup-go@v7
         with: {go-version: 1.24, cache: false}
-      - run: |
-          cd work
-          git config user.name probe; git config user.email probe@example.invalid
-          git fetch -q origin $BASE $HEAD $TK1 $MF1 $KR1
-          run() { rm -rf pc; cp -r ../probe/pc pc; go run ./pc > ../$1.txt; rm -rf pc; }
-          git checkout -q $BASE; run base
-          git checkout -q $HEAD; run head
-          git merge -q --no-edit $TK1; git merge -q --no-edit $MF1; git merge -q --no-edit $KR1; run all
-          cd ..
-          echo "== base"; cat base.txt
-          echo "== head"; cat head.txt
-          echo "== head against all four together"; diff head.txt all.txt && echo "no difference"
-  merges:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-        with: {fetch-depth: 0}
-      - uses: actions/setup-go@v7
-        with: {go-version: 1.24, cache: false}
-      - run: |
-          git config user.name probe; git config user.email probe@example.invalid
-          git fetch -q origin $BASE $HEAD $TK1 $MF1 $KR1
-          fail=0
-          for order in "HEAD" "HEAD TK1" "TK1 HEAD" "HEAD MF1" "MF1 HEAD" "HEAD KR1" "KR1 HEAD" "HEAD TK1 MF1 KR1" "KR1 MF1 TK1 HEAD"; do
-            git checkout -q $BASE
-            for x in $order; do git merge -q --no-edit ${!x} || { echo "CONFLICT $order"; fail=1; git merge --abort; }; done
-            code=0; go test -count=1 -covermode=count -coverprofile=cov.out ./... > out.txt 2>&1 || code=1
-            echo "ORDER $order: tree $(git rev-parse HEAD^{tree}) exit $code"; grep -E 'FAIL|coverage' out.txt
-            [ $code = 0 ] || { fail=1; cat out.txt; }
-          done
-          exit $fail
-  speed:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-        with: {path: probe}
-      - uses: actions/checkout@v7
-        with: {path: work, fetch-depth: 0}
-      - uses: actions/setup-go@v7
-        with: {go-version: 1.24, cache: false}
-      - run: |
-          cd work
-          for leg in BASE HEAD; do
-            git checkout -q ${!leg}; cp -r ../probe/pcbench pcbench; go build -o ../$leg ./pcbench; rm -rf pcbench
-          done
-          cd ..; cp BASE AGAIN
-          for i in $(seq 8); do for leg in BASE HEAD AGAIN; do ./$leg | sed "s/^/$leg /" >> t.txt; done; done
-          python3 - <<'P'
-          import collections, statistics
-          d = collections.defaultdict(list)
-          for l in open('t.txt'):
-              leg, pkg, p, ns = l.split(); d[pkg, int(p), leg].append(int(ns))
-          for pkg, p in sorted({k[:2] for k in d}):
-              m = [statistics.median(d[pkg, p, x]) for x in ('BASE', 'HEAD', 'AGAIN')]
-              print(pkg, p, 'decimals: base %d head %d again %d; head/base %+.1f%% again/base %+.1f%%' % (*m, 100*(m[1]/m[0]-1), 100*(m[2]/m[0]-1)))
-          P
+      - run: cp -r probe/pc work/pc && cd work && git rev-parse HEAD && go run ./pc
