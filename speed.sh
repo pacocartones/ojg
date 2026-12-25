@@ -33,6 +33,6 @@ git checkout -q a54aba22e11a088c5e4705f43094468b531634e7 -- sen/tokenizer.go
 go test -c -o /tmp/dev.test ./sen
 cp /tmp/dev.test /tmp/dev2.test
 cd sen
-for i in $(seq 12); do for v in dev fix dev2; do
+for i in $(seq 24); do for v in dev fix dev2; do
   echo "$v $(/tmp/$v.test -test.run xxx -test.bench BenchmarkZ -test.benchtime 0.4s | grep ns/op)"
-done; done | tee /tmp/all | awk '{print $1,$4}' | sort -k1,1 -k2,2n | awk '{a[$1]=a[$1]" "$2; n[$1]++; v[$1,n[$1]]=$2} END{for(k in a) print "speed", k, "median", (v[k,6]+v[k,7])/2, "all", a[k]}'
+done; done | tee /tmp/all | awk '{print $1,$4}' | sort -k1,1 -k2,2n | awk '{a[$1]=a[$1]" "$2; n[$1]++; v[$1,n[$1]]=$2} END{for(k in a) print "speed", k, "median", (v[k,12]+v[k,13])/2, "all", a[k]}'
