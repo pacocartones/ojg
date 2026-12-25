@@ -1,0 +1,40 @@
+# Fork-only proof, never sent upstream. scripts/fork_proof.py --kit go fills the @...@ and pushes this file alone to a new
+# branch of our fork, beside proof_kit.py (its docstring says what each part checks).
+name: pc-proof
+on:
+  push:
+    branches: ["pc/caza-192-LD1-proof"]
+permissions:
+  contents: read
+env:
+  KIT: go
+  BASE: "7994787195c7f47fb2d1f901bd5c51680b6680a4"
+  RED: "88c94401b92be13c6a1e0555ff2840ac3ebf2e70"
+  GREEN: "d36ecf2245219d5957ad44404336b4d285fc3768"
+  REVERT: "323f0d5a2e62b10bbd33a1d044cabb6da674c6a6"
+  MUTATION: "1c94fd112d82e72d133c3bad4309ca55a7443b7a"
+  SETUP: "go mod download"
+  RUNNER: "go test -v -count=1"
+  TEST: "-run ^TestTokenizerFracLimit$ ./oj ./sen"
+  REASON: "expect: \\(string\\) (\\[ )?number"
+  REPEAT: "10"
+  SUITE: "go test -covermode=count -coverprofile=cov.out ./... && go tool cover -func=cov.out"
+  CASES: "cases.go"
+jobs:
+  proof:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["alone", "suite-red", "suite-green", "cases"]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "d36ecf2245219d5957ad44404336b4d285fc3768", fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-go@v7
+        with: {go-version: "1.24", go-version-file: src/go.mod, cache-dependency-path: src/go.sum}
+      - run: /usr/bin/python3 -X utf8 "$GITHUB_WORKSPACE/kit/proof_kit.py" "${{ matrix.part }}"
+        working-directory: src
