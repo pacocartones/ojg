@@ -1,0 +1,176 @@
+//go:build ignore
+
+package main
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"sort"
+	"strings"
+	"testing/iotest"
+
+	"github.com/ohler55/ojg/jp"
+	"github.com/ohler55/ojg/sen"
+)
+
+type hand struct{ b strings.Builder }
+
+func (h *hand) add(s string)    { h.b.WriteString(s + " ") }
+func (h *hand) Null()           { h.add("null") }
+func (h *hand) Bool(v bool)     { h.add(fmt.Sprint(v)) }
+func (h *hand) Int(v int64)     { h.add(fmt.Sprint(v)) }
+func (h *hand) Float(v float64) { h.add(fmt.Sprint(v)) }
+func (h *hand) Number(v string) { h.add(v) }
+func (h *hand) String(v string) { h.add("'" + v + "'") }
+func (h *hand) Key(v string)    { h.add(v + ":") }
+func (h *hand) ObjectStart()    { h.add("{") }
+func (h *hand) ObjectEnd()      { h.add("}") }
+func (h *hand) ArrayStart()     { h.add("[") }
+func (h *hand) ArrayEnd()       { h.add("]") }
+
+func tok(s string, one bool, r func(string) io.Reader) string {
+	h := &hand{}
+	t := sen.Tokenizer{OnlyOne: one}
+	var err error
+	if r == nil {
+		err = t.Parse([]byte(s), h)
+	} else {
+		err = t.Load(r(s), h)
+	}
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	return h.b.String()
+}
+
+func flat(v any, h *hand) {
+	switch t := v.(type) {
+	case nil:
+		h.Null()
+	case bool:
+		h.Bool(t)
+	case int64:
+		h.Int(t)
+	case float64:
+		h.Float(t)
+	case string:
+		h.String(t)
+	case []any:
+		h.ArrayStart()
+		for _, x := range t {
+			flat(x, h)
+		}
+		h.ArrayEnd()
+	case map[string]any:
+		h.ObjectStart()
+		keys := []string{}
+		for k := range t {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			h.Key(k)
+			flat(t[k], h)
+		}
+		h.ObjectEnd()
+	default:
+		h.add(fmt.Sprintf("%T %v", v, v))
+	}
+}
+
+func par(s string) string {
+	h := &hand{}
+	_, err := sen.Parse([]byte(s), func(v any) { flat(v, h) })
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	return h.b.String()
+}
+
+func oneByte(s string) io.Reader { return iotest.OneByteReader(strings.NewReader(s)) }
+
+func main() {
+	for _, s := range []string{
+		"{a:1 b:[x y] c:'it''s'}", "[1 2.5 -3 1e5 true null abc]", "['/* x */' \"a // b\"]", "[http://x ]", "[a/b]",
+		"// x\n{a:1}", "{a:1 // x\n b:2}", "[1// x\n2]", "1 // x", "1 // x /* y\n2",
+		"[1 /**/ 2\n]", "[1 /**/ 2]", "[1 /* x */ 2]", "[1/* x */2]", "[a/* x */b]", "[1.5/* x */2]", "[1e2/* x */2]", "[0/* x */2]", "[-1/* x */2]",
+		"/* x */ {a:1}", "/** x **/{a:1}", "/***/1", "/****/1", "{/* x */a:1}", "{a/* x */:1}", "{a /* x */:1}", "{a:/* x */1}", "{a:1/* x */}", "{a:1 /* x */ b:2}",
+		"{a:1} /* x */ {b:2}", "1 /* x */ 2", "1/* x */", "1 /* a\nb */ 2", "1 /* a *\n/ b */ 2", "1 /* // */ 2", "1 // /* \n 2", "[1 /* ' */ 2]", "[1 /* a /* b */ 2]",
+		"/* x */", "/* x", "/* x *", "/*", "/", "1 /", "1 /* x", "1 /* x\n", "1 /* x *", "[1 /* x ]", "{a:1} /* x {b:2}", "*/ 1", "[1 */ 2]", "[1 / 2]", "[1 /* x */ #]", "[1 /* a\n b */ #]", "/* \xc3\xa9 \x01 */ 1", "'a' /* x */ 'b'", "['a'/* x */'b']", "[]/* x */[]", "\xef\xbb\xbf/* x */1",
+	} {
+		q := fmt.Sprintf("%q", s)
+		fmt.Printf("Parse %s\t%s\n", q, tok(s, false, nil))
+		fmt.Printf("one byte %s\t%s\n", q, tok(s, false, oneByte))
+		fmt.Printf("OnlyOne %s\t%s\n", q, tok(s, true, nil))
+		fmt.Printf("sen.Parse %s\t%s\n", q, par(s))
+	}
+	var got []string
+	err := sen.MatchString("{/* id */ a:1 b:/* two */2 /* end */}", func(p jp.Expr, d any) { got = append(got, fmt.Sprintf("%s=%v", p, d)) }, jp.C("b"))
+	fmt.Printf("sen.Match\t%v %v\n", got, err)
+
+	if out, err := exec.Command("go", "build", "-o", "oj_bin", "./cmd/oj").CombinedOutput(); err != nil {
+		fmt.Printf("build\t%s\n", out)
+	}
+	for _, s := range []string{"[1 /**/ 2\n 3]", "/* x */ {a:1}", "{a:1 /* x */ b:2}"} {
+		_ = os.WriteFile("case.sen", []byte(s), 0o600)
+		for _, args := range [][]string{{"-z", "-dig", "-x", "$[*]", "case.sen"}, {"-z", "case.sen"}} {
+			out, err := exec.Command("./oj_bin", args...).CombinedOutput()
+			fmt.Printf("oj %s %q\t%q %v\n", strings.Join(args[:len(args)-1], " "), s, out, err)
+		}
+	}
+	// Sweep: every text up to 7 of these characters, against sen.Parse and one byte reads.
+	const abc = "1a/* \n[]"
+	var n, accT, accP, lost, onlyT, onlyP, bytes int
+	var ex, exb []string
+	buf := make([]byte, 0, 8)
+	var rec func()
+	rec = func() {
+		if 0 < len(buf) {
+			s := string(buf)
+			if strings.Contains(s, "/*") {
+				n++
+				a, b := tok(s, false, nil), par(s)
+				ae, be := strings.HasPrefix(a, "error"), strings.HasPrefix(b, "error")
+				if !ae {
+					accT++
+				}
+				if !be {
+					accP++
+				}
+				switch {
+				case !ae && !be && a != b:
+					lost++
+				case !ae && be:
+					onlyT++
+				case ae && !be:
+					onlyP++
+					if len(ex) < 6 {
+						ex = append(ex, fmt.Sprintf("%q", s))
+					}
+				}
+				if c := tok(s, false, oneByte); c != a {
+					bytes++
+					if len(exb) < 6 {
+						exb = append(exb, fmt.Sprintf("%q %s|%s", s, a, c))
+					}
+				}
+			}
+		}
+		if len(buf) == 7 {
+			return
+		}
+		for i := 0; i < len(abc); i++ {
+			buf = append(buf, abc[i])
+			rec()
+			buf = buf[:len(buf)-1]
+		}
+	}
+	rec()
+	fmt.Printf("sweep with /*\t%d texts, tokenizer accepts %d, parser %d\n", n, accT, accP)
+	fmt.Printf("sweep both accept, values differ\t%d\n", lost)
+	fmt.Printf("sweep only the tokenizer accepts\t%d\n", onlyT)
+	fmt.Printf("sweep only the parser accepts\t%d %v\n", onlyP, ex)
+	fmt.Printf("sweep one byte reads differ\t%d %v\n", bytes, exb)
+}
