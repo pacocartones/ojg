@@ -63,11 +63,9 @@ func (x Expr) MustRemoveOne(data any) any {
 		// Keyed itself is still the same and does not have to be replaced.
 		var removed bool
 		return sx.modify(data, func(element any) (any, bool) {
-			if removed {
-				return element, false
-			}
 			if k, ok := element.(Keyed); ok {
 				_, removed = k.ValueForKey(string(r))
+				_ = removed
 			}
 			return r.remove(element)
 		}, true)
