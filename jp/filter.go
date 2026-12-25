@@ -61,6 +61,20 @@ func (f *Filter) Append(buf []byte, _, _ bool) []byte {
 	return buf
 }
 
+// matcher returns a function that reports whether the element at an index
+// matches when $ is root. Unless lazy, all the elements are checked up front
+// since modifying one of them can change root.
+func (f *Filter) matcher(size int, at func(i int) any, root any, lazy bool) func(i int) bool {
+	if lazy {
+		return func(i int) bool { return f.matchWithRoot(at(i), root) }
+	}
+	matches := make([]bool, size)
+	for i := range matches {
+		matches[i] = f.matchWithRoot(at(i), root)
+	}
+	return func(i int) bool { return matches[i] }
+}
+
 // remove the elements of value that match when $ is root. The matches are found
 // before any are removed since value can be the root or a part of it.
 func (f *Filter) remove(value, root any) (out any, changed bool) {

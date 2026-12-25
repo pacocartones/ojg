@@ -168,6 +168,49 @@ func TestExprModifyFilterRoot(t *testing.T) {
 	tt.Equal(t, "{a: [1 12 3] x: 2}", string(pw.Encode(result)))
 }
 
+func TestExprModifyFilterRootChanged(t *testing.T) {
+	// The first match is the element that $ refers to. Changing it must not
+	// alter which of the others match.
+	add := func(element any) (any, bool) {
+		if n, ok := element.(gen.Int); ok {
+			return n + 10, true
+		}
+		return element.(int) + 10, true
+	}
+	for _, d := range []struct {
+		path string
+		a    func() any
+		one  string
+		all  string
+	}{
+		{path: "$.a[?(@ == $.a[0])]", a: func() any { return []any{2, 3, 2} }, one: "[12 3 2]", all: "[12 3 12]"},
+		{path: "$.a[?(@ == $.a[0])]", a: func() any { return []int{2, 3, 2} }, one: "[12 3 2]", all: "[12 3 12]"},
+		{path: "$.a[?(@ == $.a[0])]", a: func() any {
+			return &indexed{ordered: ordered{entries: []*entry{{value: 2}, {value: 3}, {value: 2}}}}
+		}, one: "[12 3 2]", all: "[12 3 12]"},
+		{path: "$.a[?(@ == $.a[0])]", a: func() any {
+			return gen.Array{gen.Int(2), gen.Int(3), gen.Int(2)}
+		}, one: "[12 3 2]", all: "[12 3 12]"},
+		{path: "$.a[?(@ == $.a.p)]", a: func() any {
+			return map[string]any{"p": 2, "q": 3, "r": 2}
+		}, one: "[12 3 2]", all: "[12 3 12]"},
+	} {
+		x := jp.MustParseString(d.path)
+		values := func(data any) string {
+			a := jp.C("a").First(data)
+			if m, ok := a.(map[string]any); ok {
+				a = []any{m["p"], m["q"], m["r"]}
+			}
+			return string(pw.Encode(jp.W().Get(a)))
+		}
+		data := map[string]any{"a": d.a()}
+		tt.Equal(t, d.one, values(x.MustModifyOne(data, add)), "%T", data["a"])
+
+		data = map[string]any{"a": d.a()}
+		tt.Equal(t, d.all, values(x.MustModify(data, add)), "%T", data["a"])
+	}
+}
+
 func keyedData() any {
 	return &keyed{
 		ordered: ordered{
