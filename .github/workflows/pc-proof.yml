@@ -1,0 +1,40 @@
+# Fork-only proof, never sent upstream. scripts/fork_proof.py --kit go fills the @...@ and pushes this file alone to a new
+# branch of our fork, beside proof_kit.py (its docstring says what each part checks).
+name: pc-proof
+on:
+  push:
+    branches: ["pc/caza-159-HC1-draft"]
+permissions:
+  contents: read
+env:
+  KIT: go
+  BASE: "c7b1100f38e79066581760c82937a2407df00adb"
+  RED: "51969a658a7601104a4e0ade74f134a3c92b4c80"
+  GREEN: "bac4fc7d51e78165daa516fb4ff14037f70feaea"
+  REVERT: "19c142abe9a5be6dae2bf5b49fbc14ebd7051be1"
+  MUTATION: ""
+  SETUP: "go mod download"
+  RUNNER: "go test -v -count=1"
+  TEST: "-run TestConfigColors ./cmd/oj"
+  REASON: "expected .* got"
+  REPEAT: "1"
+  SUITE: "go vet ./... && go test -covermode=count -coverprofile=cov.out ./... && go tool cover -func=cov.out"
+  CASES: "cases.sh"
+jobs:
+  proof:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["alone", "suite-red", "suite-green", "cases"]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "bac4fc7d51e78165daa516fb4ff14037f70feaea", fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-go@v7
+        with: {go-version: "1.24", go-version-file: src/go.mod, cache-dependency-path: src/go.sum}
+      - run: /usr/bin/python3 -X utf8 "$GITHUB_WORKSPACE/kit/proof_kit.py" "${{ matrix.part }}"
+        working-directory: src
