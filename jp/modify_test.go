@@ -325,6 +325,33 @@ func TestExprModifyKeyedDescent(t *testing.T) {
 	tt.Equal(t, 16, jp.C("c").C("c1").First(result))
 }
 
+func TestExprModifyKeyedFilter(t *testing.T) {
+	values := jp.MustParseString("c.*")
+	for _, d := range []struct {
+		path string
+		all  []any
+		one  []any
+	}{
+		{path: "c[?(@ > 11)]", all: []any{11, 22, 23}, one: []any{11, 22, 13}},
+		{path: "c[?(@ >= $.c.c1)]", all: []any{21, 22, 23}, one: []any{21, 12, 13}},
+		{path: "c[?(@ > 13)]", all: []any{11, 12, 13}, one: []any{11, 12, 13}},
+	} {
+		add := func(element any) (any, bool) {
+			return element.(int) + 10, true
+		}
+		x := jp.MustParseString(d.path)
+		tt.Equal(t, d.all, values.Get(x.MustModify(keyedData(), add)), d.path)
+		tt.Equal(t, d.one, values.Get(x.MustModifyOne(keyedData(), add)), d.path)
+	}
+}
+
+func TestExprRemoveAfterKeyedFilter(t *testing.T) {
+	x := jp.MustParseString("$[?(@.c1 == 11)].c2")
+	c2 := jp.MustParseString("c.c2")
+	tt.Equal(t, false, c2.Has(x.MustRemove(keyedData())))
+	tt.Equal(t, false, c2.Has(x.MustRemoveOne(keyedData())))
+}
+
 func indexedData() any {
 	return &indexed{
 		ordered: ordered{
