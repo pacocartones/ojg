@@ -203,6 +203,9 @@ func TestParserParseString(t *testing.T) {
 		{src: `{123// comment`, expect: "expected a key at 1:5"},
 		{src: `{123{}}`, expect: "expected a key at 1:5"},
 		{src: `{[]]}`, expect: "expected a key at 1:3"},
+		{src: `{f(1)}`, expect: "expected a key at 1:5"},
+		{src: `{a:1 f(2) b:3}`, expect: "expected a key at 1:9"},
+		{src: `{a:f(1) b:[f(2)]}`, value: map[string]any{"a": 1, "b": []any{2}}},
 
 		{src: "[0 1,2]", value: []any{0, 1, 2}},
 		{src: "[0[1[2]]]", value: []any{0, []any{1, []any{2}}}},
