@@ -944,7 +944,7 @@ func descentAddValue(stack []any, v any, fi fragIndex) []any {
 // of the element type since SetMapIndex deletes the key otherwise.
 func reflectSetKey(rm, key reflect.Value, value any) {
 	rv := reflect.ValueOf(value)
-	if value == nil {
+	if value == nil && key.String() == "" {
 		rv = reflect.Zero(rm.Type().Elem())
 	}
 	rm.SetMapIndex(key, rv)
