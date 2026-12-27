@@ -665,7 +665,6 @@ func loadConfig() {
 			panic(err)
 		}
 		applyConf(conf)
-		return
 	}
 	home := os.Getenv("HOME")
 	for _, path := range []string{
