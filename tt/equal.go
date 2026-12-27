@@ -169,9 +169,7 @@ func valuesEqual(expect, actual any) (eq bool) {
 					eq = false
 					break
 				}
-				if eq = valuesEqual(ve, va); !eq {
-					break
-				}
+				eq = valuesEqual(ve, va)
 			}
 			if eq && len(te) != len(ta) {
 				eq = false
@@ -191,9 +189,7 @@ func valuesEqual(expect, actual any) (eq bool) {
 					eq = false
 					break
 				}
-				if eq = valuesEqual(ve, va); !eq {
-					break
-				}
+				eq = valuesEqual(ve, va)
 			}
 			if eq && len(te) != len(ta) {
 				eq = false
